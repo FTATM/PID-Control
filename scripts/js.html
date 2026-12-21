@@ -109,7 +109,8 @@
     };
     // Add a keyboard listener for 'D' to toggle dark mode
     document.addEventListener('keydown', (e) => {
-        if (e.key.toLowerCase() === 'd') toggleDarkMode();
+        if (e.target.closest?.('input, textarea, select')) return;   // กำลังพิมพ์อยู่
+        if (e.key?.toLowerCase() === 'd') toggleDarkMode();
     });
 
     function isDarkMode() {

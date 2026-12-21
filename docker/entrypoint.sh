@@ -25,13 +25,14 @@ MQTT_PORT='${MQTT_PORT:-1883}'
 MQTT_WS_PORT='${MQTT_WS_PORT:-9001}'
 MQTT_USER='${MQTT_USER:-}'
 MQTT_PASS='${MQTT_PASS:-}'
+DEVICES_PASSWORD='${DEVICES_PASSWORD:-}'
 EOF
 chown www-data:www-data "$APP_DIR/.env"
 
 # phpdotenv (createImmutable) จะไม่เขียนทับตัวแปรที่มีอยู่แล้วใน environment
 # ล้างออกเพื่อให้ไฟล์ .env เป็นแหล่งค่าเดียว
 unset DB_HOST DB_PORT DB_NAME DB_USER DB_PASS CAMERAS APP_ENV APP_DEBUG \
-      MQTT_HOST MQTT_PORT MQTT_WS_PORT MQTT_USER MQTT_PASS
+      MQTT_HOST MQTT_PORT MQTT_WS_PORT MQTT_USER MQTT_PASS DEVICES_PASSWORD
 
 # รอให้ PostgreSQL พร้อม
 echo "Waiting for database at $H:$P ..."

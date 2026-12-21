@@ -6,6 +6,7 @@ header("Access-Control-Allow-Headers: Content-Type");
 
 // =============== Connect Database ================
 include_once("../configs/pg_connect.php");
+require_once __DIR__ . "/../services/auth.php";
 
 // ================= Method Check =================
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -16,6 +17,9 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     ]);
     exit;
 }
+
+// ================= Login Check =================
+authRequireLogin();
 
 // ================= Get JSON =================
 $raw = file_get_contents("php://input");

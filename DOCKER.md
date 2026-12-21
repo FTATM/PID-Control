@@ -21,10 +21,17 @@ docker compose up -d --build
 **ESP32 ตัวแรก (id = 1, ชื่อ `esp32-1`) ถูกสร้างให้อัตโนมัติ** โดย migration `20261008-000000_Seed_Default_Esp32.php` (สร้างเฉพาะตอนตาราง `esp32_sets` ว่าง ไม่กระทบข้อมูลเดิม)
 ESP32 ใช้ id นี้ใน topic `pid/esp32/1/...` ได้ทันที
 
-ถ้าต้องการเพิ่ม ESP32 ตัวถัดไป (id 2, 3, ...):
-```powershell
-curl.exe -X POST http://localhost:8080/PID/api/create-sets.php -H "Content-Type: application/json" -d '{\"name\":\"esp32-2\"}'
-```
+ถ้าต้องการเพิ่ม ESP32 ตัวถัดไป: เปิดหน้า http://localhost:8080/PID/pages/devices.php แล้วกด **เพิ่มอุปกรณ์** (ต้องตั้งรหัสตามหัวข้อถัดไปก่อน)
+
+## รหัสผ่านหน้า Devices
+ดูรายการอุปกรณ์ได้โดยไม่ต้องใส่รหัส แต่การเพิ่ม/แก้/ลบ/Reset WiFi ต้องใส่รหัส
+1. ตั้งใน .env เช่น `DEVICES_PASSWORD=my-password` (ใช้ A-Z a-z 0-9 _ - . เท่านั้น)
+2. รัน `docker compose up -d` เพื่อให้ container อ่านค่าใหม่ (`docker compose restart` ไม่อ่าน .env ใหม่)
+
+- ถ้าเว้นว่าง จะดูได้อย่างเดียว แก้ไขไม่ได้
+- ต้องใส่รหัสใหม่เมื่อออกจากหน้า Devices (รวม refresh และปิดแท็บ) หรือไม่ได้ใช้งาน 30 นาที
+- ESP32 ที่ส่งค่าผ่าน HTTP ไม่ต้องใช้รหัส ยกเว้นส่ง `name` หรือตั้ง `is_resetwifi` เป็น true
+- รหัสนี้ไม่ได้ป้องกัน MQTT broker ให้ตั้ง `MQTT_USER` / `MQTT_PASS` แยกต่างหาก
 
 ## หมายเหตุเรื่อง .env
 - container `web` และ `mqtt-worker` อ่านค่าทั้งหมดจาก .env (`env_file: .env`) จึงใช้ .env ไฟล์เดิมร่วมกับ XAMPP ได้

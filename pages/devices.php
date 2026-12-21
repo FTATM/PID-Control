@@ -3,13 +3,6 @@ require_once __DIR__ . '/../configs/config.php';
 
 $pageTitle = "Devices";
 $subTitle = "Device Management";
-
-// ค่าสำหรับต่อ MQTT over WebSocket จากหน้าเว็บ (ใช้ส่งคำสั่ง Reset WiFi)
-$mqttWebConfig = [
-    'port' => (int) ($_ENV['MQTT_WS_PORT'] ?? 9001),
-    'user' => $_ENV['MQTT_USER'] ?? '',
-    'pass' => $_ENV['MQTT_PASS'] ?? '',
-];
 ?>
 
 <!DOCTYPE html>
@@ -32,9 +25,14 @@ $mqttWebConfig = [
                 <a href="home.php" class="flex items-center gap-1 text-sm font-bold text-stone-500 dark:text-stone-300 hover:text-primary">
                     <span class="material-icons-outlined text-base">arrow_back</span> กลับหน้าควบคุม
                 </a>
+                <div class="flex items-center gap-2">
+                <button id="logout-btn" onclick="logout()" class="hidden items-center gap-1 px-4 py-2 rounded-lg bg-stone-200 dark:bg-slate-800 dark:text-white text-sm font-bold hover:opacity-90">
+                    <span class="material-icons-outlined text-base">logout</span> ออกจากระบบ
+                </button>
                 <button onclick="openForm()" class="flex items-center gap-1 px-4 py-2 rounded-lg bg-primary text-white text-sm font-bold hover:opacity-90">
                     <span class="material-icons-outlined text-base">add</span> เพิ่มอุปกรณ์
                 </button>
+                </div>
             </div>
 
             <div class="bg-white dark:bg-slate-900 rounded-xl border border-stone-200 dark:border-slate-700 overflow-x-auto">
@@ -75,7 +73,6 @@ $mqttWebConfig = [
     <?php include "../components/footer.php"; ?>
     <?php include "../scripts/js.html"; ?>
     <script src="https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js"></script>
-    <script>const MQTT_CONFIG = <?php echo json_encode($mqttWebConfig); ?>;</script>
     <script>
         let devices = [];
         let mqttClient = null;
@@ -84,15 +81,118 @@ $mqttWebConfig = [
         document.addEventListener('DOMContentLoaded', () => {
             loadDevices();
             setInterval(loadDevices, 5000);
-            connectMqtt();
+            endSession().catch(err => console.error(err));   // เผื่อครั้งก่อนปิดกะทันหันจนส่ง logout ไม่ทัน
         });
 
-        function connectMqtt() {
-            if (typeof mqtt === 'undefined') return;
+        // ออกจากหน้านี้ (ไปหน้าอื่น / refresh / ปิดแท็บ) = logout ทันที
+        window.addEventListener('pagehide', () => navigator.sendBeacon('../api/logout.php'));
+        // กดปุ่ม Back แล้ว browser คืนหน้าเดิมจากหน่วยความจำ: ปรับหน้าจอให้ตรงกับสถานะจริง
+        window.addEventListener('pageshow', (e) => {
+            if (e.persisted) endSession().catch(err => console.error(err));
+        });
+
+        // ===================== Login =====================
+        // server เป็นคนตรวจรหัสและล็อก API เอง ส่วนนี้มีไว้แสดง popup เท่านั้น
+        async function checkLogin() {
+            const res = await fetch('../api/login.php');
+            const auth = await res.json();
+            applyAuth(auth);
+            return auth;
+        }
+
+        function applyAuth(auth) {
+            const btn = document.getElementById('logout-btn');
+            btn.classList.toggle('hidden', !auth.logged_in);
+            btn.classList.toggle('flex', auth.logged_in);
+            if (auth.logged_in) {
+                connectMqtt(auth.mqtt);
+            } else {
+                mqttClient?.end(true);
+                mqttClient = null;
+            }
+        }
+
+        // คืน true เมื่อ login แล้ว (ถ้ายัง จะขึ้น popup ใส่รหัสก่อน)
+        async function ensureLogin() {
+            let auth;
+            try {
+                auth = await checkLogin();
+            } catch (err) {
+                Swal.fire({ icon: 'error', title: 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้' });
+                return false;
+            }
+            if (auth.logged_in) return true;
+            if (!auth.configured) {
+                Swal.fire({ icon: 'info', title: 'ยังไม่ได้ตั้งรหัสผ่าน', text: 'ตั้ง DEVICES_PASSWORD ใน .env แล้วรัน docker compose up -d ก่อนจึงจะแก้ไขอุปกรณ์ได้' });
+                return false;
+            }
+
+            const result = await Swal.fire({
+                title: 'ใส่รหัสผ่าน',
+                text: 'ต้องใส่รหัสก่อนแก้ไขอุปกรณ์',
+                input: 'password',
+                inputAttributes: { autocomplete: 'current-password' },
+                showCancelButton: true,
+                confirmButtonText: 'ตกลง',
+                cancelButtonText: 'ยกเลิก',
+                showLoaderOnConfirm: true,
+                allowOutsideClick: () => !Swal.isLoading(),
+                preConfirm: async (password) => {
+                    try {
+                        const res = await fetch('../api/login.php', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ password })
+                        });
+                        const raw = await res.json();
+                        if (raw.success) return raw;
+                        Swal.showValidationMessage(raw.message);
+                    } catch (err) {
+                        Swal.showValidationMessage('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้');
+                    }
+                    return false;
+                }
+            });
+            if (!result.isConfirmed) return false;
+            applyAuth(result.value);
+            return true;
+        }
+
+        // fetch ที่ต้อง login: ถ้า session หมดอายุระหว่างทาง ให้ใส่รหัสแล้วส่งใหม่อีกครั้ง
+        async function authFetch(url, options) {
+            const res = await fetch(url, options);
+            if (res.status === 401 && await ensureLogin()) return fetch(url, options);
+            return res;
+        }
+
+        async function endSession() {
+            await fetch('../api/logout.php', { method: 'POST' });
+            await checkLogin();
+        }
+
+        async function logout() {
+            try {
+                await endSession();
+            } catch (err) {
+                Swal.fire({ icon: 'error', title: 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้' });
+            }
+        }
+
+        // เพิ่ง login อาจยังต่อ broker ไม่เสร็จ รอสักครู่ก่อนส่งคำสั่ง
+        async function waitMqtt(timeoutMs = 3000) {
+            const until = Date.now() + timeoutMs;
+            while (mqttClient && !mqttClient.connected && Date.now() < until) {
+                await new Promise(resolve => setTimeout(resolve, 100));
+            }
+            return !!mqttClient?.connected;
+        }
+
+        function connectMqtt(config) {
+            if (mqttClient || typeof mqtt === 'undefined') return;
             const protocol = location.protocol === 'https:' ? 'wss' : 'ws';
-            mqttClient = mqtt.connect(`${protocol}://${location.hostname}:${MQTT_CONFIG.port}`, {
-                username: MQTT_CONFIG.user || undefined,
-                password: MQTT_CONFIG.pass || undefined,
+            mqttClient = mqtt.connect(`${protocol}://${location.hostname}:${config.port}`, {
+                username: config.user || undefined,
+                password: config.pass || undefined,
                 reconnectPeriod: 3000,
                 connectTimeout: 5000,
             });
@@ -100,6 +200,7 @@ $mqttWebConfig = [
         }
 
         async function resetWifi(deviceId) {
+            if (!await ensureLogin()) return;
             const d = devices.find(x => x.device_id === deviceId);
             const ok = await Swal.fire({
                 icon: 'warning',
@@ -113,7 +214,7 @@ $mqttWebConfig = [
 
             // 1) MQTT ก่อน (ESP32 ที่ใช้ MQTT ได้รับทันที)
             let sentMqtt = false;
-            if (mqttClient?.connected) {
+            if (await waitMqtt()) {
                 mqttClient.publish(`pid/esp32/${deviceId}/cmd`, JSON.stringify({ reset_wifi: true }), { qos: 1 });
                 sentMqtt = true;
             }
@@ -121,7 +222,7 @@ $mqttWebConfig = [
             // 2) บันทึก flag ลง DB (ESP32 ที่ใช้ HTTP อ่าน is_resetwifi จาก DB)
             let savedDb = false;
             try {
-                const res = await fetch(`../api/update-setsById.php?id=${encodeURIComponent(deviceId)}`, {
+                const res = await authFetch(`../api/update-setsById.php?id=${encodeURIComponent(deviceId)}`, {
                     method: 'PATCH',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ is_connected: 'f', is_resetwifi: 't' })
@@ -189,7 +290,8 @@ $mqttWebConfig = [
             }).join('');
         }
 
-        function openForm(id = null) {
+        async function openForm(id = null) {
+            if (!await ensureLogin()) return;
             editingId = id;
             const d = devices.find(x => x.device_id === id);
             document.getElementById('form-title').textContent = id ? `แก้ไขอุปกรณ์ ${id}` : 'เพิ่มอุปกรณ์';
@@ -217,7 +319,7 @@ $mqttWebConfig = [
 
             const url = editingId ? `../api/update-setsById.php?id=${encodeURIComponent(editingId)}` : '../api/create-sets.php';
             try {
-                const res = await fetch(url, {
+                const res = await authFetch(url, {
                     method: editingId ? 'PATCH' : 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(editingId ? { name } : { device_id: deviceId, name })
@@ -232,10 +334,11 @@ $mqttWebConfig = [
         }
 
         async function removeDevice(id) {
+            if (!await ensureLogin()) return;
             const d = devices.find(x => x.device_id === id);
             if (!confirm(`ลบอุปกรณ์ "${d?.name ?? id}" (Device ID ${id}) และประวัติข้อมูลทั้งหมด?`)) return;
             try {
-                const res = await fetch(`../api/delete-setsById.php?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+                const res = await authFetch(`../api/delete-setsById.php?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
                 const raw = await res.json();
                 if (!raw.success) return alert(raw.message || 'ลบไม่สำเร็จ');
                 loadDevices();
