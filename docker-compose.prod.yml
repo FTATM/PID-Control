@@ -1,10 +1,13 @@
 # สำหรับเซิร์ฟเวอร์: ใช้ image สำเร็จรูปจาก GitHub Container Registry (ไม่ต้อง clone โค้ด)
-# ต้องมีแค่ไฟล์นี้ + .env ในโฟลเดอร์เดียวกัน แล้วสั่ง:
-#   docker compose -f docker-compose.prod.yml pull
-#   docker compose -f docker-compose.prod.yml up -d
+# ต้องมีแค่ไฟล์นี้ + .env.example + สคริปต์ deploy ในโฟลเดอร์เดียวกัน
+#   ติดตั้ง/อัปเดตด้วยคำสั่งเดียว: bash deploy.sh (Linux) หรือ .\deploy.ps1 (Windows) — สร้าง .env และสุ่ม DB_PASS ให้
+#   ทำเอง: คัดลอก .env.example เป็น .env แล้วสั่ง
+#     docker compose -f docker-compose.prod.yml pull
+#     docker compose -f docker-compose.prod.yml up -d
+# เลือกเวอร์ชันด้วย APP_VERSION ใน .env (latest หรือล็อกเวอร์ชัน เช่น 1.1.0)
 services:
   web:
-    image: ghcr.io/ftatm/pid-control:${IMAGE_TAG:-latest}
+    image: ghcr.io/ftatm/pid-control:${APP_VERSION:-latest}
     container_name: pid-web
     restart: unless-stopped
     ports:
@@ -23,7 +26,7 @@ services:
 
   # รับข้อมูล ESP32 จาก MQTT แล้วบันทึกลง database (ใช้ image เดียวกับ web)
   mqtt-worker:
-    image: ghcr.io/ftatm/pid-control:${IMAGE_TAG:-latest}
+    image: ghcr.io/ftatm/pid-control:${APP_VERSION:-latest}
     container_name: pid-mqtt-worker
     restart: unless-stopped
     init: true             # ให้ docker stop หยุด php ได้ทันที
@@ -44,7 +47,7 @@ services:
         condition: service_started
 
   mqtt:
-    image: ghcr.io/ftatm/pid-control-mqtt:${IMAGE_TAG:-latest}
+    image: ghcr.io/ftatm/pid-control-mqtt:${APP_VERSION:-latest}
     container_name: pid-mqtt
     restart: unless-stopped
     environment:

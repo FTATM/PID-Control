@@ -11,3 +11,6 @@ DOCKER.md
 .github
 docker-compose.prod.yml
 firmware
+.env.*
+deploy.sh
+deploy.ps1

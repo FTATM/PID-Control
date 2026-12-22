@@ -10,6 +10,7 @@ cd PID-Control
 cp .env.example .env      # แก้ DB_PASS / DB_NAME ตามต้องการ
 docker compose up -d --build
 ```
+หรือใช้สคริปต์ (สร้าง .env, สุ่ม DB_PASS, build, start และรอจนเว็บพร้อม): `bash deploy.sh --build` / Windows: `.\deploy.ps1 -Build`
 
 เปิดเว็บที่ http://localhost:8080/PID/
 
@@ -106,19 +107,39 @@ docker compose exec mqtt mosquitto_pub -t pid/esp32/1/state -m '{\"sp\":50,\"pv\
 
 **บนเซิร์ฟเวอร์ (ไม่ต้อง clone โค้ด)**
 
-ต้องมีแค่ 2 ไฟล์: `docker-compose.prod.yml` และ `.env` (คัดลอกจาก `.env.example` แล้วแก้รหัสผ่าน)
+ต้องมีแค่ **3 ไฟล์ในโฟลเดอร์เดียวกัน** (คัดลอกจาก repo): `docker-compose.prod.yml`, `.env.example` และสคริปต์ `deploy.sh` (Linux) หรือ `deploy.ps1` (Windows)
+
 ```bash
 # ถ้า package เป็น private ต้อง login ก่อน (ครั้งเดียว)
 # ใช้ Personal Access Token (classic) ที่มีสิทธิ์ read:packages เป็นรหัสผ่าน
 docker login ghcr.io -u <github-username>
 
+bash deploy.sh                 # Linux
+.\deploy.ps1                   # Windows (ถ้าถูกบล็อก: powershell -ExecutionPolicy Bypass -File .\deploy.ps1)
+```
+
+สคริปต์ทำให้ครบในคำสั่งเดียว: สร้าง `.env` จาก `.env.example` (ถ้ายังไม่มี) → สุ่ม `DB_PASS` ให้ในการติดตั้งครั้งแรก → `pull` image → `up -d` → รอจนเว็บตอบ (migration รันเสร็จ) → ลบ image เก่าของ PID ที่ถูกแทนที่
+รันซ้ำได้เสมอ ค่าที่มีอยู่ใน `.env` ไม่ถูกแก้ ถ้า `.env.example` มีค่าใหม่จะเติมต่อท้าย `.env` ให้ และถ้า `.env` เก่ายังใช้ `IMAGE_TAG` จะเปลี่ยนชื่อเป็น `APP_VERSION` ให้
+
+| ตัวเลือก (`deploy.sh` / `deploy.ps1`) | ทำอะไร |
+|---|---|
+| (ไม่ใส่) | ติดตั้ง หรืออัปเดตเป็น image ล่าสุดของ `APP_VERSION` ใน .env |
+| `--version 1.1.0` / `-Version 1.1.0` | ล็อกเวอร์ชัน (เขียน `APP_VERSION` ลง .env, ใส่ `v1.1.0` ก็ได้) / `latest` = กลับไปตาม master |
+| `--build` / `-Build` | build จากโค้ดในเครื่องด้วย `docker-compose.yml` แทนการ pull (ต้อง clone repo) |
+| `--down` / `-Down` | เตรียมทุกอย่างแล้วหยุด container (ข้อมูลยังอยู่) |
+| `--refresh-env` / `-RefreshEnv` | จัด `.env` ใหม่ตามรูปแบบ `.env.example` โดยคงค่าเดิมทั้งหมด และสำรองไฟล์เดิมเป็น `.env.bak-วันเวลา` |
+
+**อัปเดตเวอร์ชันใหม่:** push โค้ดเข้า master แล้วรอให้ Actions build เสร็จ จากนั้นบนเซิร์ฟเวอร์รันสคริปต์ deploy อีกครั้ง
+
+**ล็อกเวอร์ชัน:** `bash deploy.sh --version 1.0.0` (หรือใส่ `APP_VERSION=1.0.0` ใน .env เอง) ถ้ามีปัญหาก็ย้อนกลับไปเวอร์ชันเก่าได้ทันที
+
+ไฟล์ compose, `.env.example` และสคริปต์ deploy ไม่ได้อยู่ใน image เมื่อไฟล์เหล่านี้ใน repo เปลี่ยน ต้องคัดลอกไปที่เซิร์ฟเวอร์เองแล้วรันสคริปต์ deploy ซ้ำ
+
+ทำเองโดยไม่ใช้สคริปต์: คัดลอก `.env.example` เป็น `.env` แก้รหัสผ่าน แล้วสั่ง
+```bash
 docker compose -f docker-compose.prod.yml pull
 docker compose -f docker-compose.prod.yml up -d
 ```
-
-**อัปเดตเวอร์ชันใหม่:** push โค้ดเข้า master แล้วรอให้ Actions build เสร็จ จากนั้นบนเซิร์ฟเวอร์สั่ง `pull` และ `up -d` อีกครั้ง
-
-**ล็อกเวอร์ชัน:** ใส่ `IMAGE_TAG=1.0.0` ใน .env ของเซิร์ฟเวอร์ ถ้ามีปัญหาก็ย้อนกลับไปเวอร์ชันเก่าได้ทันที
 
 ## คำสั่งที่ใช้บ่อย
 ```bash
