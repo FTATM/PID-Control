@@ -33,6 +33,12 @@ ESP32 ใช้ id นี้ใน topic `pid/esp32/1/...` ได้ทันท
 - ESP32 ที่ส่งค่าผ่าน HTTP ไม่ต้องใช้รหัส ยกเว้นส่ง `name` หรือตั้ง `is_resetwifi` เป็น true
 - รหัสนี้ไม่ได้ป้องกัน MQTT broker ให้ตั้ง `MQTT_USER` / `MQTT_PASS` แยกต่างหาก
 
+## เปิด/ปิด Relay ในหน้าเว็บ
+ตั้งใน .env: `RELAY_ENABLED=on` = แสดง, `RELAY_ENABLED=off` = ซ่อน (ค่าเริ่มต้นคือ `off`) แล้วรัน `docker compose up -d`
+
+- เมื่อปิด จะไม่มีกล่อง Relay ในหน้า Home, คอลัมน์ Relay ใน CSV/Excel และ field `relay` ใน MQTT Guide
+- ค่า relay จาก ESP32 ยังบันทึกลงฐานข้อมูลตามปกติ (ไม่ได้สั่งเปิด/ปิดรีเลย์จริง)
+
 ## หมายเหตุเรื่อง .env
 - container `web` และ `mqtt-worker` อ่านค่าทั้งหมดจาก .env (`env_file: .env`) จึงใช้ .env ไฟล์เดิมร่วมกับ XAMPP ได้
 - ยกเว้น 4 ค่าที่ compose กำหนดให้เสมอ (ค่าใน .env **ไม่มีผล** ภายใน Docker): `DB_HOST=db`, `DB_PORT=5432`, `MQTT_HOST=mqtt`, `MQTT_PORT=1883`

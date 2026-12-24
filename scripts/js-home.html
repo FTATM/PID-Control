@@ -26,10 +26,13 @@
     let mqttStatus = null;    // 't' / 'f' จาก topic status (ใหม่กว่าค่าใน DB เสมอ)
     let renderPending = false;
 
+    // RELAY_ENABLED ใน .env (จาก pages/home.php)
+    const RELAY_ENABLED = <?php echo json_encode($relayEnabled); ?>;
+
     // ===================== Export CSV / Excel =====================
     const EXPORT_COLUMNS = [
         ['created_at', 'Time'], ['sp', 'SP'], ['pv', 'PV'], ['error', 'Error'],
-        ['kp', 'Kp'], ['ki', 'Ki'], ['kd', 'Kd'], ['mv', 'MV'], ['sv', 'SV'], ['relay', 'Relay'],
+        ['kp', 'Kp'], ['ki', 'Ki'], ['kd', 'Kd'], ['mv', 'MV'], ['sv', 'SV'], ...(RELAY_ENABLED ? [['relay', 'Relay']] : []),
         ['multi_kp', 'Multi Kp'], ['multi_ki', 'Multi Ki'], ['multi_kd', 'Multi Kd'], ['is_connected', 'Connected']
     ];
 
@@ -470,7 +473,8 @@
         SetValueInHTMLById('kd', data['kd'] ?? '-');
         SetValueInHTMLById('pv', data['pv'] ?? '-');
         SetValueInHTMLById('mv', data['mv'] ?? '-');
-        SetValueInHTMLById('relay', data['relay'] ?? '-');        SetValueInHTMLById('multi-kp', "x" + data['multi_kp'] ?? '-');
+        if (RELAY_ENABLED) SetValueInHTMLById('relay', data['relay'] ?? '-');
+        SetValueInHTMLById('multi-kp', "x" + data['multi_kp'] ?? '-');
         SetValueInHTMLById('multi-ki', "x" + data['multi_ki'] ?? '-');
         SetValueInHTMLById('multi-kd', "x" + data['multi_kd'] ?? '-');
         // SetValueInHTMLById('sv', data['sv'] ?? '-');

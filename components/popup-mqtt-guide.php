@@ -1,6 +1,6 @@
 <?php
 // คู่มือ MQTT Topics (เปิดจากปุ่ม "MQTT Guide" ในหน้า home)
-// ต้องมี $mqttWebConfig จาก pages/home.php
+// ต้องมี $mqttWebConfig และ $relayEnabled จาก pages/home.php
 $guideId = (int) ($_GET['id'] ?? 1);
 $guideHost = htmlspecialchars(preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? 'localhost'));
 $guideWsPort = (int) ($mqttWebConfig['port'] ?? 9001);
@@ -33,7 +33,7 @@ $guideTopics = [
     ],
 ];
 
-$guideFields = 'name, sp, error, kp, ki, kd, pv, mv, sv, multi_kp, multi_ki, multi_kd, is_connected, is_resetwifi, relay';
+$guideFields = 'name, sp, error, kp, ki, kd, pv, mv, sv, multi_kp, multi_ki, multi_kd, is_connected, is_resetwifi' . ($relayEnabled ? ', relay' : '');
 ?>
 <div id="popup-mqtt-guide" onclick="if (event.target === this) hidePopup('popup-mqtt-guide')"
     class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm hidden">

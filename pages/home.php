@@ -12,6 +12,9 @@ $mqttWebConfig = [
     'pass' => $_ENV['MQTT_PASS'] ?? '',
 ];
 
+// แสดง Relay เฉพาะเมื่อ RELAY_ENABLED=on (ใช้ใน js-home.html และ popup-mqtt-guide.php ด้วย)
+$relayEnabled = strtolower(trim($_ENV['RELAY_ENABLED'] ?? '')) === 'on';
+
 // ตัวเลือกอุปกรณ์ในส่วนหัว: แสดงอุปกรณ์ที่กำลังดู + รายการให้สลับ (ถ้ามีมากกว่า 1 ตัว) เติมโดย js-home.html
 $headerExtra = <<<'HTML'
 <div class="relative ml-4 pl-4 border-l border-stone-200 dark:border-slate-700">
@@ -211,6 +214,7 @@ HTML;
             <div class="relative w-[2vw] h-[2vw] rounded-full bg-gradient-to-br from-gray-700 via-white to-gray-700 shadow-xl dark:shadow-black/50 border border-gray-400 flex items-center justify-center z-10">
                 <span class="text-[0.75vw] font-bold">Σ</span>
 
+                <?php if ($relayEnabled): ?>
                 <!-- ==== RELAY (อยู่บนปลายเส้นแนวตั้งที่ชี้ลงเข้า Σ: เส้นสูง 10vh จากกึ่งกลาง สูงสุด 100px) ==== -->
                 <div class="absolute left-1/2 -translate-x-1/2 bottom-[calc(50%_+_min(10vh,100px))] z-10">
                     <div
@@ -228,9 +232,11 @@ HTML;
                         </div>
                     </div>
                 </div>
+                <?php endif; ?>
+                <!-- เส้นด้านบน (กราฟ -> Σ) แสดงเฉพาะเมื่อเปิด Relay แต่คงช่องว่างไว้ให้เส้นด้านล่างอยู่ที่เดิม -->
                 <div class="absolute right-[1vw] flex flex-col justify-between">
                     <div class="w-[14.856vw] h-[10vh] max-h-[100px] flex items-center">
-                        <div class="horizontal-line flex-1"></div>
+                        <div class="<?php echo $relayEnabled ? 'horizontal-line ' : ''; ?>flex-1"></div>
                     </div>
                     <div class="w-[14.856vw] h-[10vh] max-h-[100px] flex items-center">
                         <div class="flex-1"></div>
@@ -241,7 +247,7 @@ HTML;
                 </div>
                 <div class="absolute h-[20vh] max-h-[200px] flex flex-col justify-between">
                     <div class="h-[7vh] flex">
-                        <div class="vertical-line arrow-down flex-1"></div>
+                        <div class="<?php echo $relayEnabled ? 'vertical-line arrow-down ' : ''; ?>flex-1"></div>
                     </div>
                     <div class="h-[7vh] flex">
                         <div class="vertical-line arrow-up flex-1"></div>
